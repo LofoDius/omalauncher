@@ -75,4 +75,6 @@
     <string name="home_news_minutes">min</string>
     <string name="home_news_seconds">seg</string>
     <string name="home_clear_text">limpar</string>
+    <string name="home_private_space">Espaço privado</string>
+    <string name="home_private_space_lock">bloquear</string>
 </resources>

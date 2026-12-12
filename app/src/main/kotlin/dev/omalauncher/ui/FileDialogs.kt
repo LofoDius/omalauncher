@@ -47,6 +47,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dev.omalauncher.R
@@ -58,9 +60,10 @@ import java.io.File
 internal fun DialogFrame(
     onDismiss: () -> Unit,
     start: FocusRequester? = null,
+    securePolicy: SecureFlagPolicy = SecureFlagPolicy.Inherit,
     content: @Composable () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(securePolicy = securePolicy)) {
         // A dialog is a window of its own, and without supportsRtl Android lays every window out left to right.
         LauncherDirection {
             Column(

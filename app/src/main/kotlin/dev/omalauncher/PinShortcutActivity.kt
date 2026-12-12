@@ -40,6 +40,10 @@ class PinShortcutActivity : ComponentActivity() {
             return
         }
         val catalog = runtime.androidApps
+        if (!catalog.canListShortcutsFor(info.userHandle)) {
+            finish()
+            return
+        }
         setContent {
             KeyIndicated {
                 LauncherDirection {
