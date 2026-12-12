@@ -77,6 +77,7 @@ import dev.omalauncher.widgets.render.LocalBackdrop
 import dev.omalauncher.widgets.render.LocalHomeCovered
 import dev.omalauncher.widgets.render.LocalInputFocus
 import dev.omalauncher.widgets.render.LocalMenuOpened
+import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.EdgeGap
 import dev.omalauncher.ui.LauncherStyle
 import dev.omalauncher.ui.LeftToRight
@@ -230,6 +231,11 @@ private fun DesktopScreen(
         )
     }
     val locked = runtime.terminals.locked
+    var privateSpaceOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(locked) { if (locked) privateSpaceOpen = false }
+    if (!locked && privateSpaceOpen && runtime.androidApps.privateSpace != null) {
+        PrivateSpaceDialog(runtime.androidApps) { privateSpaceOpen = false }
+    }
     val side = homeSide()
     val railShown = side != null && !panelShown
     if (side != null && railShown && !runtime.terminals.typing) {
@@ -288,6 +294,13 @@ private fun DesktopScreen(
                                 .focusGroup(),
                             home = state.homeEntry,
                         )
+                    }
+                    if (drawerOpen && !locked && runtime.androidApps.privateSpace != null) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = EdgeGap), contentAlignment = Alignment.CenterEnd) {
+                            BracketAction(stringResource(R.string.home_private_space), Palette.accent) {
+                                privateSpaceOpen = runtime.androidApps.unlockPrivateSpace()
+                            }
+                        }
                     }
                     PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked))
                 }

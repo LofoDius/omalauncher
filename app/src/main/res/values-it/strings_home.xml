@@ -74,4 +74,6 @@
     <string name="home_news_minutes">min</string>
     <string name="home_news_seconds">sec</string>
     <string name="home_clear_text">cancella</string>
+    <string name="home_private_space">Spazio privato</string>
+    <string name="home_private_space_lock">blocca</string>
 </resources>
