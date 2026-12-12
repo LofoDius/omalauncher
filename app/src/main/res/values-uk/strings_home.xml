@@ -76,4 +76,6 @@
     <string name="home_news_minutes">хв</string>
     <string name="home_news_seconds">с</string>
     <string name="home_clear_text">очистити</string>
+    <string name="home_private_space">Приватний простір</string>
+    <string name="home_private_space_lock">заблокувати</string>
 </resources>

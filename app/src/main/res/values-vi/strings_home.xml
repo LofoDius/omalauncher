@@ -98,4 +98,6 @@
     <string name="home_news_minutes">phút</string>
     <string name="home_news_seconds">giây</string>
     <string name="home_clear_text">xóa</string>
+    <string name="home_private_space">Không gian riêng tư</string>
+    <string name="home_private_space_lock">khóa</string>
 </resources>

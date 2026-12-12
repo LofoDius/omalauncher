@@ -155,11 +155,18 @@ fun pinnedIds(
     id: String,
 ) = (pinned + id).distinct()
 
-/** Private space stays hidden: listing it takes ACCESS_HIDDEN_PROFILES. */
+internal data class PrivateSpace(
+    val user: UserHandle,
+    val apps: List<AndroidApp>?,
+)
+
 class AndroidAppCatalog(
     private val context: Context,
 ) {
     val apps = mutableStateListOf<AndroidApp>()
+
+    internal var privateSpace by mutableStateOf<PrivateSpace?>(null)
+        private set
 
     /** Android shows pinned shortcuts only to the default home app. */
     val shortcuts = mutableStateListOf<AndroidShortcut>()
@@ -269,8 +276,33 @@ class AndroidAppCatalog(
                     addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
                 }
             }
-        context.registerNotExported(changed) { reload() }
+        context.registerNotExported(changed) { intent ->
+            if (
+                Build.VERSION.SDK_INT >= 35 &&
+                (intent.action == Intent.ACTION_PROFILE_UNAVAILABLE || intent.action == Intent.ACTION_PROFILE_REMOVED)
+            ) {
+                val user = intent.getParcelableExtra(Intent.EXTRA_USER, UserHandle::class.java)
+                val space = privateSpace
+                if (space != null && space.user == user) privateSpace = space.copy(apps = null)
+            }
+            reload()
+        }
         reload()
+    }
+
+    internal fun unlockPrivateSpace(): Boolean {
+        val user = privateSpace?.user ?: return false
+        return runCatching {
+            if (userManager.isQuietModeEnabled(user)) userManager.requestQuietModeEnabled(false, user)
+            reload()
+        }.onFailure { Log.w(TAG, "cannot request private space unlock", it) }.isSuccess
+    }
+
+    internal fun lockPrivateSpace() {
+        val space = privateSpace ?: return
+        runCatching { userManager.requestQuietModeEnabled(true, space.user) }
+            .onSuccess { if (it) privateSpace = space.copy(apps = null) }
+            .onFailure { Log.w(TAG, "cannot request private space lock", it) }
     }
 
     /** The system may ask for the work PIN before it turns work apps back on. */
@@ -344,6 +376,7 @@ class AndroidAppCatalog(
 
     fun accept(request: LauncherApps.PinItemRequest): AndroidShortcut? {
         val info = request.shortcutInfo ?: return null
+        if (!canListShortcutsFor(info.userHandle)) return null
         // Throws if it was accepted already.
         val pinned = runCatching { request.isValid && request.accept() }.onFailure { Log.w(TAG, "cannot pin ${info.id} of ${info.`package`}", it) }.getOrDefault(false)
         if (!pinned) return null
@@ -472,6 +505,7 @@ class AndroidAppCatalog(
                 val iconPack = pack
                 val dpi = context.resources.displayMetrics.densityDpi
                 var paused = emptySet<Long>()
+                var privateProfile: PrivateSpace? = null
                 var clones = emptySet<Long>()
                 var works = emptySet<Long>()
                 var canList = false
@@ -485,11 +519,17 @@ class AndroidAppCatalog(
                             val me = Process.myUserHandle()
                             // The system lists the profiles it lets a launcher see, ours included.
                             val profiles = listOf(me) + runCatching { launcherApps.profiles }.getOrDefault(emptyList()).filter { it != me }
+                            val profileTypes = profiles.associateWith(::profileType)
+                            val privateUser = profiles.firstOrNull { profileTypes[it] == UserManager.USER_TYPE_PROFILE_PRIVATE }
+                            privateProfile = privateUser?.let { user ->
+                                PrivateSpace(user, if (userManager.isQuietModeEnabled(user)) null else privateActivities(user))
+                            }
                             canList = canListShortcuts()
                             profiles
+                                .filterNot { it == privateUser }
                                 .flatMap { user ->
                                     val profile = if (user == me) null else userManager.getSerialNumberForUser(user)
-                                    val clone = profile != null && isClone(user)
+                                    val clone = profile != null && profileTypes[user] == UserManager.USER_TYPE_PROFILE_CLONE
                                     if (profile != null && userManager.isQuietModeEnabled(user)) paused += profile
                                     if (profile != null && clone) clones += profile
                                     if (profile != null && !clone) works += profile
@@ -509,6 +549,7 @@ class AndroidAppCatalog(
                         Log.w(TAG, "cannot list apps", e)
                         return@launch
                     }
+                privateSpace = privateProfile
                 listsShortcuts = canList
                 pausedProfiles = paused
                 cloneProfiles = clones
@@ -546,6 +587,7 @@ class AndroidAppCatalog(
         packageName: String,
         user: UserHandle,
     ) {
+        if (!canListShortcutsFor(user)) return
         if (loading?.isActive == true || !listsShortcuts) return reload()
         scope.launch {
             val profile = serialOf(user)
@@ -608,10 +650,18 @@ class AndroidAppCatalog(
         return bmp.asImageBitmap() to mask.asImageBitmap()
     }
 
+    internal fun canListShortcutsFor(user: UserHandle): Boolean =
+        runCatching { profileType(user) != UserManager.USER_TYPE_PROFILE_PRIVATE }.getOrDefault(false)
+
+    private fun privateActivities(user: UserHandle): List<AndroidApp> =
+        runCatching { launcherApps.getActivityList(null, user) }
+            .getOrDefault(emptyList())
+            .map { AndroidApp(it.label.toString(), it.componentName, user) }
+            .sortedBy { it.label.lowercase() }
+
     /** Only Android 15 on tells a launcher a profile's kind. */
-    private fun isClone(user: UserHandle) =
-        Build.VERSION.SDK_INT >= 35 &&
-            runCatching { launcherApps.getLauncherUserInfo(user)?.userType }.getOrNull() == UserManager.USER_TYPE_PROFILE_CLONE
+    private fun profileType(user: UserHandle): String? =
+        if (Build.VERSION.SDK_INT >= 35 && user != Process.myUserHandle()) launcherApps.getLauncherUserInfo(user)?.userType else null
 
     /** PackageManager.getUserBadgedIcon leaves some work profiles unbadged. */
     private fun addBadge(

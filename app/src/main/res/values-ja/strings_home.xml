@@ -70,4 +70,6 @@
     <string name="home_news_minutes">分</string>
     <string name="home_news_seconds">秒</string>
     <string name="home_clear_text">クリア</string>
+    <string name="home_private_space">プライベート スペース</string>
+    <string name="home_private_space_lock">ロック</string>
 </resources>
