@@ -111,6 +111,7 @@ internal fun PromptBar(
     runtime: Runtime,
     state: LauncherState,
     modifier: Modifier = Modifier,
+    privateSpaceAction: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val speech = remember { Speech(context.applicationContext) }
@@ -154,7 +155,8 @@ internal fun PromptBar(
     fun drawer() = if (panelShown) runtime.widgets.drawerPanel()?.let { runtime.widgets.panelInstance(it)?.second } else null
 
     fun submit() {
-        if (drawer()?.submit(text) == true) state.query = "" else send(text)
+        if (privateSpaceAction != null) privateSpaceAction()
+        else if (drawer()?.submit(text) == true) state.query = "" else send(text)
     }
 
     fun drawerKey(key: String) = drawer()?.key(key) == true

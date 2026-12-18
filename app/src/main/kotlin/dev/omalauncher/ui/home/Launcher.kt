@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -74,7 +75,6 @@ import dev.omalauncher.widgets.render.LocalBackdrop
 import dev.omalauncher.widgets.render.LocalHomeCovered
 import dev.omalauncher.widgets.render.LocalInputFocus
 import dev.omalauncher.widgets.render.LocalMenuOpened
-import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.EdgeGap
 import dev.omalauncher.theme.LauncherStyle
 import dev.omalauncher.ui.LeftToRight
@@ -294,14 +294,19 @@ private fun DesktopScreen(
                             home = state.homeEntry,
                         )
                     }
-                    if (drawerOpen && !locked && runtime.androidApps.privateSpace != null) {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = EdgeGap), contentAlignment = Alignment.CenterEnd) {
-                            BracketAction(stringResource(R.string.home_private_space), Palette.accent) {
-                                privateSpaceOpen = runtime.androidApps.unlockPrivateSpace()
-                            }
+                    val privateResult = drawerOpen && !locked && runtime.androidApps.privateSpace != null && isPrivateSpaceQuery(state.query)
+                    val openPrivateSpace = {
+                        state.query = ""
+                        state.promptRequest = PromptRequest.Release
+                        privateSpaceOpen = runtime.androidApps.unlockPrivateSpace()
+                    }
+                    if (privateResult) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = EdgeGap)) {
+                            PrivateSpaceCell(Modifier.width(112.dp), openPrivateSpace)
                         }
                     }
-                    PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked))
+                    PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked),
+                        privateSpaceAction = openPrivateSpace.takeIf { privateResult })
                 }
             }
         }

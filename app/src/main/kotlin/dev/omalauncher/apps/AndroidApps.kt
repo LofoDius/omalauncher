@@ -159,6 +159,7 @@ fun pinnedIds(
 internal data class PrivateSpace(
     val user: UserHandle,
     val apps: List<AndroidApp>?,
+    val icons: Map<String, ImageBitmap> = emptyMap(),
 )
 
 class AndroidAppCatalog(
@@ -301,7 +302,7 @@ class AndroidAppCatalog(
             ) {
                 val user = intent.getParcelableExtra(Intent.EXTRA_USER, UserHandle::class.java)
                 val space = privateSpace
-                if (space != null && space.user == user) privateSpace = space.copy(apps = null)
+                if (space != null && space.user == user) privateSpace = space.copy(apps = null, icons = emptyMap())
             }
             reload()
         }
@@ -319,7 +320,7 @@ class AndroidAppCatalog(
     internal fun lockPrivateSpace() {
         val space = privateSpace ?: return
         runCatching { userManager.requestQuietModeEnabled(true, space.user) }
-            .onSuccess { if (it) privateSpace = space.copy(apps = null) }
+            .onSuccess { if (it) privateSpace = space.copy(apps = null, icons = emptyMap()) }
             .onFailure { Log.w(TAG, "cannot request private space lock", it) }
     }
 
@@ -541,7 +542,7 @@ class AndroidAppCatalog(
                             val profileTypes = profiles.associateWith(::profileType)
                             val privateUser = profiles.firstOrNull { profileTypes[it] == UserManager.USER_TYPE_PROFILE_PRIVATE }
                             privateProfile = privateUser?.let { user ->
-                                PrivateSpace(user, if (userManager.isQuietModeEnabled(user)) null else privateActivities(user))
+                                if (userManager.isQuietModeEnabled(user)) PrivateSpace(user, null) else privateActivities(user)
                             }
                             canList = canListShortcuts()
                             profiles
@@ -670,11 +671,16 @@ class AndroidAppCatalog(
     internal fun canListShortcutsFor(user: UserHandle): Boolean =
         runCatching { profileType(user) != UserManager.USER_TYPE_PROFILE_PRIVATE }.getOrDefault(false)
 
-    private fun privateActivities(user: UserHandle): List<AndroidApp> =
-        runCatching { launcherApps.getActivityList(null, user) }
-            .getOrDefault(emptyList())
-            .map { AndroidApp(it.label.toString(), it.componentName, user) }
-            .sortedBy { it.label.lowercase() }
+    private fun privateActivities(user: UserHandle): PrivateSpace {
+        val activities = runCatching { launcherApps.getActivityList(null, user) }.getOrDefault(emptyList())
+        val apps = activities.map { AndroidApp(it.label.toString(), it.componentName, user) }.sortedBy { it.label.lowercase() }
+        val icons = activities.mapNotNull { info ->
+            runCatching {
+                androidAppKey(info.componentName, null) to render(info.getIcon(0), null, false).first
+            }.getOrNull()
+        }.toMap()
+        return PrivateSpace(user, apps, icons)
+    }
 
     /** Only Android 15 on tells a launcher a profile's kind. */
     private fun profileType(user: UserHandle): String? =

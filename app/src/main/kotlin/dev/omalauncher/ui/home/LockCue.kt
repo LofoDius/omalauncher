@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.EdgeGap
@@ -86,8 +87,8 @@ internal fun Modifier.lockedTaps(locked: Boolean): Modifier =
 
 /** The symbols font has no lock. */
 @Composable
-private fun LockIcon(color: Color) {
-    Canvas(Modifier.size(14.dp)) {
+internal fun LockIcon(color: Color, iconSize: Dp = 14.dp) {
+    Canvas(Modifier.size(iconSize)) {
         val u = size.width / 24f
         val stroke = Stroke(2f * u, cap = StrokeCap.Round)
         drawArc(

@@ -76,7 +76,7 @@
     <string name="home_news_minutes">мин</string>
     <string name="home_news_seconds">сек</string>
     <string name="home_clear_text">очистить</string>
-    <string name="home_private_space">Личное пространство</string>
+    <string name="home_private_space">Частное пространство</string>
     <string name="home_private_space_lock">заблокировать</string>
     <string name="home_create_wallpaper">обои</string>
 </resources>
