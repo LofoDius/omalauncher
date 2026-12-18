@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '23 4 * * *'
   workflow_dispatch:
+    inputs:
+      migration:
+        description: Build a debuggable APK for one-time data migration
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -99,6 +104,25 @@ jobs:
         run: |
           ./gradlew :owl:test :app:testFossDebugUnitTest :app:assembleFossRelease :app:lintFossDebug :app:lintPlayDebug
           scripts/sanitize-c.sh
+
+      - name: Build migration APK
+        if: steps.upstream.outputs.build == 'true' && inputs.migration
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleFossDebug
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$apksigner" sign --ks "$RUNNER_TEMP/upload.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out omalauncher-migration.apk app/build/outputs/apk/foss/debug/app-foss-debug.apk
+          "$apksigner" verify --print-certs omalauncher-migration.apk
+
+      - uses: actions/upload-artifact@v7
+        if: steps.upstream.outputs.build == 'true' && inputs.migration
+        with:
+          name: omalauncher-migration
+          path: omalauncher-migration.apk
+          if-no-files-found: error
 
       - name: Publish fork release
         if: steps.upstream.outputs.build == 'true'
