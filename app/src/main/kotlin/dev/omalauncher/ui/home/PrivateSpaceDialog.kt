@@ -16,10 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.SecureFlagPolicy
 import dev.omalauncher.R
 import dev.omalauncher.apps.AndroidAppCatalog
+import dev.omalauncher.theme.Palette
 import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.DialogFrame
 import dev.omalauncher.ui.Mono
-import dev.omalauncher.ui.Palette
 import dev.omalauncher.ui.TextSize
 
 @Composable
