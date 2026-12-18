@@ -1,0 +1,115 @@
+name: Fork update
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'LofoDius/omalauncher'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find and merge upstream release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/SimonSchubert/omalauncher/releases/latest --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Already published'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch --no-tags https://github.com/SimonSchubert/omalauncher.git "refs/tags/$tag"
+          git merge --no-edit FETCH_HEAD
+          name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          [[ "$tag" == "v$name" ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo 'build=true' >> "$GITHUB_OUTPUT"
+          echo "Building $tag" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check signing credentials
+        if: steps.upstream.outputs.build == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo '::error::Configure the four KEYSTORE_* / KEY_* secrets using the installed APK signing key.'
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          cat > keystore.properties <<KEYS
+          storeFile=$RUNNER_TEMP/upload.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          KEYS
+
+      - uses: actions/setup-java@v6
+        if: steps.upstream.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+        if: steps.upstream.outputs.build == 'true'
+
+      - name: Fetch proot
+        if: steps.upstream.outputs.build == 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libarchive-tools
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" >/dev/null
+          scripts/fetch-proot.sh
+
+      - name: Build libghostty-vt
+        if: steps.upstream.outputs.build == 'true'
+        run: scripts/fetch-ghostty-vt.sh
+
+      - name: Build sherpa-onnx
+        if: steps.upstream.outputs.build == 'true'
+        run: |
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          [ -d "$ANDROID_HOME/cmake/$cmake" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;$cmake" >/dev/null
+          JAVA_HOME=$JAVA_HOME_17_X64 scripts/fetch-sherpa.sh
+
+      - name: Test and build APK
+        if: steps.upstream.outputs.build == 'true'
+        run: |
+          ./gradlew :owl:test :app:testFossDebugUnitTest :app:assembleFossRelease :app:lintFossDebug :app:lintPlayDebug
+          scripts/sanitize-c.sh
+
+      - name: Publish fork release
+        if: steps.upstream.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.upstream.outputs.tag }}
+          VERSION: ${{ steps.upstream.outputs.name }}
+        run: |
+          set -euo pipefail
+          apk="omalauncher-$VERSION-private-space.apk"
+          cp app/build/outputs/apk/foss/release/app-foss-release.apk "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          git push origin HEAD:main
+          gh release create "$TAG" "$apk" SHA256SUMS --target "$(git rev-parse HEAD)" --title "$TAG Private Space" --notes "Upstream $TAG with Private Space support."
