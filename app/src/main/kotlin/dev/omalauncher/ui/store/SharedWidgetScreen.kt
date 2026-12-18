@@ -38,7 +38,7 @@ import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.CodeBlock
 import dev.omalauncher.ui.Mono
 import dev.omalauncher.ui.OverlayPanel
-import dev.omalauncher.ui.Palette
+import dev.omalauncher.theme.Palette
 import dev.omalauncher.ui.ReadingWidth
 import dev.omalauncher.ui.TextSize
 
@@ -111,7 +111,7 @@ fun SharedWidgetScreen(
                                     OwlKind.Face -> stringResource(R.string.store_add_as_face)
                                     OwlKind.Widget -> stringResource(R.string.store_add_to_page, page)
                                     OwlKind.Panel -> stringResource(R.string.store_add_to_panels)
-                                    OwlKind.Keybar, OwlKind.Strip -> stringResource(R.string.store_add_to_widgets_folder)
+                                    OwlKind.Keybar, OwlKind.Strip, OwlKind.Wallpaper -> stringResource(R.string.store_add_to_widgets_folder)
                                 },
                                 Palette.accent,
                             ) {

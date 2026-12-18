@@ -76,4 +76,5 @@
     <string name="home_clear_text">effacer</string>
     <string name="home_private_space">Espace privé</string>
     <string name="home_private_space_lock">verrouiller</string>
+    <string name="home_create_wallpaper">fond d\'écran</string>
 </resources>

@@ -76,4 +76,5 @@
     <string name="home_clear_text">cancella</string>
     <string name="home_private_space">Spazio privato</string>
     <string name="home_private_space_lock">blocca</string>
+    <string name="home_create_wallpaper">sfondo</string>
 </resources>

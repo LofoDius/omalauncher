@@ -2,10 +2,13 @@ package dev.omalauncher.ui
 
 import android.content.res.Resources
 import android.os.Build
+import android.os.Parcel
+import android.view.DisplayShape
 import android.view.RoundedCorner
 import android.view.Surface
 import android.view.View
 import android.view.WindowInsets
+import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -89,7 +92,22 @@ class ScreenShape internal constructor(
                 .map { insets.getRoundedCorner(it)?.radius?.toFloat() ?: 0f }
 
         @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-        private fun exactPath(insets: WindowInsets): Path? = insets.displayShape?.path?.takeUnless { it.isEmpty }?.asComposePath()
+        private fun exactPath(insets: WindowInsets): Path? {
+            val shape = insets.displayShape ?: return null
+            return unlessSpecEmpty(specLength(shape)) { shape.path }?.takeUnless { it.isEmpty }?.asComposePath()
+        }
+
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        private fun specLength(shape: DisplayShape): Int {
+            val parcel = Parcel.obtain()
+            try {
+                shape.writeToParcel(parcel, 0)
+                parcel.setDataPosition(0)
+                return parcel.readInt()
+            } finally {
+                parcel.recycle()
+            }
+        }
 
         private fun frameworkDimenCorners(rotation: Int): List<Float> {
             val all = systemDimen("rounded_corner_radius")
@@ -129,11 +147,53 @@ fun Modifier.screenBorder(
     shape: ScreenShape,
 ): Modifier =
     drawWithCache {
-        val ring = screenRing(size, width.toPx(), CornerMaskOverlap.toPx(), shape, this)
+        val ring = LastScreenRing.get(size, width.toPx(), CornerMaskOverlap.toPx(), shape, this)
         onDrawWithContent {
             drawContent()
             ring?.let { drawPath(it, color) }
         }
+    }
+
+private object LastScreenRing {
+    private data class Request(
+        val size: Size,
+        val width: Float,
+        val cornerOverlap: Float,
+        val shape: ScreenShape,
+    )
+
+    private var request: Request? = null
+    private var ring: Path? = null
+
+    @MainThread
+    fun get(
+        size: Size,
+        width: Float,
+        cornerOverlap: Float,
+        shape: ScreenShape,
+        density: Density,
+    ): Path? {
+        val wanted = Request(size, width, cornerOverlap, shape)
+        if (wanted != request) {
+            ring = screenRing(size, width, cornerOverlap, shape, density)
+            request = wanted
+        }
+        return ring
+    }
+}
+
+internal fun <P : Any> unlessSpecEmpty(
+    specLength: Int,
+    path: () -> P,
+): P? =
+    if (specLength > 0) {
+        try {
+            path()
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    } else {
+        null
     }
 
 internal fun screenRing(
@@ -188,7 +248,7 @@ private fun tracedInnerEdge(
             val at = measure.length * i / count
             OutlinePoint(measure.getPosition(at), measure.getTangent(at))
         }
-    val inner = insetOutline(outline, size.center, width, cornerOverlap)
+    val inner = insetOutline(withoutStraightRuns(outline), size.center, width, cornerOverlap)
     return Path().apply {
         inner.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
         close()
@@ -199,6 +259,20 @@ internal class OutlinePoint(
     val position: Offset,
     val tangent: Offset,
 )
+
+internal fun withoutStraightRuns(outline: List<OutlinePoint>): List<OutlinePoint> {
+    var turnedFrom = outline.last().tangent
+    return outline.filterIndexed { i, point ->
+        val bends = turns(turnedFrom, point.tangent) || turns(point.tangent, outline[(i + 1) % outline.size].tangent)
+        if (bends) turnedFrom = point.tangent
+        bends
+    }
+}
+
+private fun turns(
+    from: Offset,
+    to: Offset,
+) = (to - from).getDistanceSquared() > STRAIGHT_TANGENT_DRIFT * STRAIGHT_TANGENT_DRIFT
 
 internal fun insetOutline(
     outline: List<OutlinePoint>,
@@ -219,6 +293,8 @@ private operator fun OutlinePoint.component1() = position
 private operator fun OutlinePoint.component2() = tangent
 
 private const val OUTLINE_STEP_PX = 1f
+
+private const val STRAIGHT_TANGENT_DRIFT = 5e-4f
 
 @Composable
 fun ScreenShaped(content: @Composable () -> Unit) {

@@ -73,4 +73,5 @@
     <string name="home_clear_text">hapus</string>
     <string name="home_private_space">Ruang pribadi</string>
     <string name="home_private_space_lock">kunci</string>
+    <string name="home_create_wallpaper">wallpaper</string>
 </resources>

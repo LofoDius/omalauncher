@@ -33,10 +33,11 @@ import dev.omalauncher.ui.BracketAction
 import dev.omalauncher.ui.JobLog
 import dev.omalauncher.ui.Mono
 import dev.omalauncher.ui.OverlayPanel
-import dev.omalauncher.ui.Palette
+import dev.omalauncher.theme.Palette
 import dev.omalauncher.ui.ReadingWidth
 import dev.omalauncher.ui.TextSize
 import dev.omalauncher.ui.card
+import dev.omalauncher.linux.PROTECTED_PACKAGES
 import dev.omalauncher.ui.home.SearchField
 import dev.omalauncher.ui.passesKeys
 import dev.omalauncher.ui.takesPassedKeys
@@ -82,7 +83,7 @@ fun PackagesScreen(
             items(list, key = { "${it.repo}/${it.name}" }) { pkg ->
                 PackageRow(
                     pkg = pkg,
-                    core = pkg.name in pacman.core,
+                    core = pkg.name in PROTECTED_PACKAGES,
                     state = pacman.states[pkg.name] ?: JobState.Idle,
                     onInstall = { act { pacman.install(pkg) } },
                     onRemove = { act { pacman.remove(pkg.name) } },

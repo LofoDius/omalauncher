@@ -100,4 +100,5 @@
     <string name="home_clear_text">xóa</string>
     <string name="home_private_space">Không gian riêng tư</string>
     <string name="home_private_space_lock">khóa</string>
+    <string name="home_create_wallpaper">hình nền</string>
 </resources>

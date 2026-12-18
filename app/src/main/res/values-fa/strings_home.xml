@@ -102,4 +102,5 @@
     <string name="home_clear_text">پاک کردن</string>
     <string name="home_private_space">فضای خصوصی</string>
     <string name="home_private_space_lock">قفل کردن</string>
+    <string name="home_create_wallpaper">کاغذدیواری</string>
 </resources>

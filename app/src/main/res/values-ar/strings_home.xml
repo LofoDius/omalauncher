@@ -110,4 +110,5 @@
     <string name="home_clear_text">مسح</string>
     <string name="home_private_space">المساحة الخاصة</string>
     <string name="home_private_space_lock">قفل</string>
+    <string name="home_create_wallpaper">خلفية</string>
 </resources>

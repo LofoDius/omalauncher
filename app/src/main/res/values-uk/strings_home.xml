@@ -78,4 +78,5 @@
     <string name="home_clear_text">очистити</string>
     <string name="home_private_space">Приватний простір</string>
     <string name="home_private_space_lock">заблокувати</string>
+    <string name="home_create_wallpaper">шпалери</string>
 </resources>
