@@ -73,7 +73,7 @@ class LauncherUpdates(
 
         val FDROID_CLIENTS = setOf("org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid")
 
-        private val TAG_VERSION = Regex("""v(\d+(?:\.\d+)*)""")
+        private val TAG_VERSION = Regex("""v(\d+(?:\.\d+)*)(?:-fork)?""")
 
         /** GitHub releases also hold drafts, pre-releases and tags that aren't the app's, like mesa-zink-…; the app's are like v1.5.0. */
         fun newerRelease(

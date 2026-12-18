@@ -32,6 +32,12 @@ class LauncherUpdatesTest {
         assertNull(newerRelease(json, "1.4.0"))
     }
 
+    @Test fun recognizesForkRelease() {
+        val json = releases(release("v1.22.0-fork"))
+        assertEquals("1.22.0" to "https://github.com/x/releases/tag/v1.22.0-fork", newerRelease(json, "1.19.0"))
+        assertNull(newerRelease(json, "1.22.0"))
+    }
+
     @Test fun comparesVersionPartsAsNumbers() {
         assertTrue(compareVersions("1.10.0", "1.9.2") > 0)
         assertTrue(compareVersions("0.20.0", "1.0.0") < 0)

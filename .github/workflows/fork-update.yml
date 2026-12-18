@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           tag=$(gh api repos/SimonSchubert/omalauncher/releases/latest --jq .tag_name)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "$tag-fork" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo 'Already published'
             exit 0
           fi
@@ -112,4 +112,4 @@ jobs:
           cp app/build/outputs/apk/foss/release/app-foss-release.apk "$apk"
           sha256sum "$apk" > SHA256SUMS
           git push origin HEAD:main
-          gh release create "$TAG" "$apk" SHA256SUMS --target "$(git rev-parse HEAD)" --title "$TAG Private Space" --notes "Upstream $TAG with Private Space support."
+          gh release create "$TAG-fork" "$apk" SHA256SUMS --target "$(git rev-parse HEAD)" --title "$TAG Private Space" --notes "Upstream $TAG with Private Space support."
